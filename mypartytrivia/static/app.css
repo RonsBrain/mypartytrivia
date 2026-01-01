@@ -1,0 +1,104 @@
+html, body {
+    height: 100%;
+    min-height: 100%;
+}
+
+body {
+    background-color: #abb5a8; 
+    font-family: "Helvetica", "Trebuchet MS", "Verdana", sans-serif;
+    font-size: 3em;
+    font-weight: bold;
+}
+
+body::backdrop {
+    background-color: #abb5a8; 
+}
+
+#game-view {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.question {
+    display: block flex;
+    text-align: center;
+    flex-direction: column;
+}
+
+.answer_text {
+    border: solid black 0.25em;
+    border-radius: 0.5em;
+    margin: 0.5em;
+    transition-property: opacity;
+    transition-duration: 2s;
+}
+
+.incorrect {
+    opacity: 5%;
+}
+
+.counter-container {
+    height: 0.5em;
+    width: 80%;
+    background-color: gray;
+    margin-left: auto;
+    margin-right: auto;
+    border-radius: 0.25em;
+}
+
+.counter {
+    height: 0.5em;
+    width: 100%;
+    background-color: blue;
+    margin-left: auto;
+    margin-right: auto;
+    border-radius: 0.25em;
+    transition-property: width;
+    transition-duration: 1s;
+    transition-timing-function: linear;
+}
+
+.player-info {
+    flex: 1;
+}
+
+.question-header {
+    display: flex;
+    flex-direction: row;
+    font-size: 0.5em;
+    margin: 1em;
+}
+
+.question-meta {
+    flex: 1;
+    text-align: right;
+}
+
+input, button {
+    font-family: "Helvetica", "Trebuchet MS", "Verdana", sans-serif;
+    font-size: 1em;
+    font-weight: bold;
+}
+
+.selected {
+    background-color: green;
+}
+
+.footer {
+    display: flex;
+    flex-direction: row;
+    font-size: 0.5em;
+    margin: 1em;
+}
+
+#fullscreen {
+    flex: 1;
+    text-align: right;
+}
+
+#scores-selector {
+    flex: 1;
+    text-align: center;
+    display: none;
+}

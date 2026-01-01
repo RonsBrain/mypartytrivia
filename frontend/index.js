@@ -1,9 +1,9 @@
 import m from "mithril";
+import * as Views from "./views";
 
-StartView = {
-  view: () => {
-    return m("div", "Hello");
+m.route(document.body, "/",
+  {
+    "/": Views.StartView,
+    "/games/:code": Views.SentinalView,
   }
-}
-
-m.mount(document.body, StartView);
+);
