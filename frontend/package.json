@@ -1,0 +1,19 @@
+{
+  "name": "mypartytrivia",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "watch": "esbuild index.js --bundle --outfile=../mypartytrivia/static/index.js --watch"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "mithril": "^2.3.8"
+  },
+  "devDependencies": {
+    "esbuild": "^0.27.2"
+  }
+}

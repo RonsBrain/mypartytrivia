@@ -1,0 +1,5 @@
+.venv/
+frontend/node_modules/
+mypartytrivia/static/index.js
+mypartytrivia/.mypy_cache/
+mypartytrivia/__pycache__/
