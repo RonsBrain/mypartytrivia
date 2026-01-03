@@ -22,6 +22,7 @@ class Game():
     code: str = field(default_factory=generate_game_code)
     task: asyncio.Task | None = None
     channels: dict[str, Channel] = field(default_factory=dict)
+    players: dict[str, models.PlayerInfo] = field(default_factory=dict)
     running: bool = False
 
     @property
@@ -60,6 +61,19 @@ class Game():
         channel = self.channels[session_id]
         return models.Client(event_queue=channel.queue)
 
+    def new_player(
+        self,
+        session_id: str,
+        parameters: models.PlayerParameters
+    ) -> models.PlayerInfo:
+        if session_id not in self.players:
+            player = models.PlayerInfo(name=parameters.name)
+            self.players[session_id] = player
+        return self.players[session_id]
+
+    def get_players(self) -> list[models.PlayerInfo]:
+        return list(self.players.values())
+
 
 class GameHall():
     def __init__(self) -> None:
@@ -85,6 +99,23 @@ class GameHall():
     def get_client(self, session_id: str, game_code: str) -> models.Client:
         game = self.games[game_code]
         return game.get_client(session_id)
+
+    def get_game(self, game_code: str) -> models.GameInfo:
+        return self.games[game_code].info
+
+    def new_player(
+        self,
+        session_id: str,
+        game_code: str,
+        player: models.PlayerParameters
+    ) -> models.PlayerInfo:
+        return self.games[game_code].new_player(session_id, player)
+
+    def get_players(
+        self,
+        game_code: str
+    ) -> list[models.PlayerInfo]:
+        return self.games[game_code].get_players()
 
 
 default_game_hall = GameHall()

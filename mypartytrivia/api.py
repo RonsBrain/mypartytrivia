@@ -1,9 +1,8 @@
 from contextlib import asynccontextmanager
-import json
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from sse_starlette import EventSourceResponse, JSONServerSentEvent
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -54,6 +53,24 @@ async def new_game(
     return game_hall.new_game(parameters)
 
 
+@api.head("/games/{game_code}", status_code=204)
+async def game(game_code: str, game_hall: GameHallDependency):
+    try:
+        game_hall.get_game(game_code)
+    except IndexError:
+        return HTTPException(status_code=404, detail="No such game")
+
+
+@api.post("/games/{game_code}")
+async def new_player(
+    request: Request,
+    game_code: str,
+    parameters: models.PlayerParameters,
+    game_hall: GameHallDependency
+):
+    return game_hall.new_player(request.session["id"], game_code, parameters)
+
+
 @api.get("/games/{game_code}/events")
 async def events(
     request: Request,
@@ -67,3 +84,7 @@ async def events(
             yield JSONServerSentEvent(data=event)
 
     return EventSourceResponse(stream_events())
+
+@api.get("/games/{game_code}/players")
+async def players(game_code: str, game_hall: GameHallDependency):
+    return game_hall.get_players(game_code)

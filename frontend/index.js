@@ -3,7 +3,9 @@ import * as Views from "./views";
 
 m.route(document.body, "/",
   {
-    "/": Views.StartView,
-    "/games/:code": Views.SentinalView,
+    "/": Views.Start,
+    "/games/:code": Views.Sentinal,
+    "/join": Views.Join,
+    "/join/:code": Views.JoinGame
   }
 );

@@ -9,8 +9,19 @@ class GameInfo():
 
 
 @dataclass
+class PlayerInfo():
+    name: str
+    score: int = 0
+
+
+@dataclass
 class GameParameters():
     score_type: str
+
+
+@dataclass
+class PlayerParameters():
+    name: str
 
 
 @dataclass
