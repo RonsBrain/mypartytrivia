@@ -1,11 +1,19 @@
 import asyncio
 from dataclasses import dataclass, field
+import random
 from typing import AsyncGenerator
+import string
+
+
+def generate_game_code() -> str:
+    return ''.join(random.choices(string.ascii_uppercase, k=6))
 
 
 @dataclass
 class GameInfo():
-    code: str
+    code: str = field(default_factory=generate_game_code)
+    counter: int = 0
+    max_counter: int = 10
 
 
 @dataclass

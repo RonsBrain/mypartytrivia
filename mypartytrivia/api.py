@@ -6,7 +6,11 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from sse_starlette import EventSourceResponse, JSONServerSentEvent
 from starlette.middleware.sessions import SessionMiddleware
 
-from mypartytrivia.controllers import GameHall, default_game_hall
+from mypartytrivia.controllers import (
+    GameHall,
+    NoSuchGameException,
+    default_game_hall,
+)
 from mypartytrivia import models
 
 
@@ -54,10 +58,14 @@ async def new_game(
 
 
 @api.head("/games/{game_code}", status_code=204)
-async def game(game_code: str, game_hall: GameHallDependency):
+async def game(
+    request: Request,
+    game_code: str,
+    game_hall: GameHallDependency
+):
     try:
         game_hall.get_game(game_code)
-    except IndexError:
+    except NoSuchGameException:
         return HTTPException(status_code=404, detail="No such game")
 
 
@@ -68,7 +76,8 @@ async def new_player(
     parameters: models.PlayerParameters,
     game_hall: GameHallDependency
 ):
-    return game_hall.new_player(request.session["id"], game_code, parameters)
+    client = game_hall.get_game(game_code)
+    return client.new_player(request.session["id"], parameters)
 
 
 @api.get("/games/{game_code}/events")
@@ -77,14 +86,16 @@ async def events(
     game_code: str,
     game_hall: GameHallDependency
 ):
-    client = game_hall.get_client(request.session["id"], game_code)
+    client = game_hall.get_game(game_code)
 
     async def stream_events():
-        async for event in client.subscribe():
+        async for event in client.subscribe(request.session["id"]):
             yield JSONServerSentEvent(data=event)
 
     return EventSourceResponse(stream_events())
 
+
 @api.get("/games/{game_code}/players")
 async def players(game_code: str, game_hall: GameHallDependency):
-    return game_hall.get_players(game_code)
+    client = game_hall.get_game(game_code)
+    return client.get_players()
