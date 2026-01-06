@@ -15,7 +15,7 @@ export const Start = {
       url: "/api/games",
       body: body
     }).then((result) => {
-      Game.code = result.code;
+      Game.gameInfo = result;
       m.route.set("/games/:code", {code: result.code});
     });
   },
@@ -35,19 +35,48 @@ export const Sentinal = {
   oninit: (vnode) => {
     if (Game.eventSource === null) {
       Game.eventSource = new EventSource("/api/games/" + vnode.attrs.code + "/events");
-      Game.eventSource.onmessage = Sentinal.onmessage;
+      Game.eventSource.addEventListener("counter", Sentinal.updateCounter);
     }
+    return m.request(
+      {
+        method: "GET",
+        url: "/api/games/" + vnode.attrs.code
+      }
+    ).then((result) => {
+      Game.gameInfo = result;
+    });
   },
-  onmessage: (ev) => {
+  updateCounter: (ev) => {
     let data = JSON.parse(ev.data);
-    Game.counter = data.counter;
-    Game.maxCounter = data.max_counter;
+    Game.gameInfo.counter = data.counter;
+    Game.gameInfo.max_counter = data.max_counter;
     m.redraw();
   },
   view: (vnode) => {
+    if (Game.gameInfo === null) {
+      return [];
+    }
+
+    let answers = Game.gameInfo.current_question.answers.map((answer) => {
+      return m("div.answer_text", answer.text);
+    });
+
     return [
-      m("h3", vnode.attrs.code),
-      m("div.counter-container", m("div.counter", {style: {width: (Game.counter / Game.maxCounter) * 100 + "%"}}))
+      m("div.question", [
+        m("div", Game.gameInfo.current_question.text),
+        ...answers
+      ]),
+      m(
+        "div.counter-container",
+        m(
+          "div.counter",
+          {
+            style: {
+              width: (Game.gameInfo.counter / Game.gameInfo.max_counter) * 100 + "%"
+            }
+          }
+        )
+      )
     ];
   }
 }
@@ -77,7 +106,7 @@ export const Join = {
       m("form",
         {onsubmit: Join.onsubmit},
         [
-          m("label", "Game code"),
+          m("label", "Game code: "),
           m("input[type=text]"),
           m("button[type=submit]", "Join")
         ]

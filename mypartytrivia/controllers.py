@@ -17,7 +17,7 @@ class GameInterface():
     def info(self):
         return self.game.info
 
-    async def subscribe(self, session_id) -> AsyncGenerator[dict]:
+    async def subscribe(self, session_id) -> AsyncGenerator[models.Event]:
         queue = self.game.get_queue(session_id)
         while True:
             message = await queue.get()
@@ -42,7 +42,10 @@ class GameInterface():
 class Game():
     game_info: models.GameInfo = field(default_factory=models.GameInfo)
     task: asyncio.Task | None = None
-    queues: dict[str, asyncio.Queue] = field(default_factory=dict)
+    queues: dict[
+        str,
+        asyncio.Queue[models.Event]
+    ] = field(default_factory=dict)
     players: dict[str, models.PlayerInfo] = field(default_factory=dict)
     running: bool = False
 
@@ -68,20 +71,35 @@ class Game():
     def get_interface(self) -> GameInterface:
         return GameInterface(game=self)
 
-    async def run(self) -> None:
-        self.game_info.counter = self.game_info.max_counter
+    async def _countdown(self, max):
+        self.game_info.counter = max
+        self.game_info.max_counter = max
         while self.running:
             await asyncio.sleep(1)
             self.game_info.counter -= 1
+            counter = models.Counter(
+                counter=self.game_info.counter,
+                max_counter=self.game_info.max_counter,
+            )
             for queue in self.queues.values():
-                await queue.put(
-                    {
-                        "counter": self.game_info.counter,
-                        "max_counter": self.game_info.max_counter
-                    }
-                )
+                await queue.put(counter)
             if self.game_info.counter == 0:
                 self.game_info.counter = self.game_info.max_counter + 1
+
+    async def run(self) -> None:
+        answers = [
+            models.Answer(text="One"),
+            models.Answer(text="One hundred"),
+            models.Answer(text="Sixty Nine"),
+            models.Answer(text="Forty Two"),
+        ]
+        question = models.Question(text="How many?", answers=answers)
+        question.shuffle()
+        self.game_info.current_question = question
+
+        self.game_info.counter = self.game_info.max_counter
+        while self.running:
+            await self._countdown(20)
 
     def get_queue(self, session_id) -> asyncio.Queue:
         if session_id not in self.queues:
@@ -92,7 +110,6 @@ class Game():
 class GameHall():
     def __init__(self) -> None:
         self.games: dict[str, Game] = {}
-        self.clients: dict[str, models.Client] = {}
 
     def __call__(self):
         return self

@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 from typing import Annotated
 from uuid import uuid4
 
@@ -69,6 +70,16 @@ async def game(
         return HTTPException(status_code=404, detail="No such game")
 
 
+@api.get("/games/{game_code}")
+async def game_info(
+    request: Request,
+    game_code: str,
+    game_hall: GameHallDependency
+):
+    client = game_hall.get_game(game_code)
+    return client.info
+
+
 @api.post("/games/{game_code}")
 async def new_player(
     request: Request,
@@ -90,7 +101,10 @@ async def events(
 
     async def stream_events():
         async for event in client.subscribe(request.session["id"]):
-            yield JSONServerSentEvent(data=event)
+            yield JSONServerSentEvent(
+                event=event.__class__.__name__.lower(),
+                data=asdict(event),
+            )
 
     return EventSourceResponse(stream_events())
 

@@ -1,8 +1,7 @@
 export const Game = {
+  gameInfo: null,
   code: null,
   eventSource: null,
-  counter: 0,
-  maxCounter: 0,
   errorMessage: null
 }
 
