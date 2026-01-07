@@ -10,7 +10,9 @@ def generate_game_code() -> str:
 
 @dataclass
 class PlayerInfo():
+    id: int
     name: str
+    current_answer: str | None = None
     score: int = 0
 
 
@@ -34,6 +36,7 @@ class Answer():
 class Question():
     text: str
     answers: list[Answer]
+    correct_id: str | None = None
 
     def shuffle(self) -> None:
         random.shuffle(self.answers)
@@ -56,3 +59,18 @@ class Event():
 class Counter(Event):
     counter: int
     max_counter: int
+
+
+@dataclass
+class QuestionUpdate(Event):
+    question: Question
+
+
+@dataclass
+class AnswerInfo(Event):
+    correct_id: str
+
+
+@dataclass
+class PlayerAnswer():
+    answer_id: str

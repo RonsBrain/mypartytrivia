@@ -9,6 +9,10 @@ class NoSuchGameException(Exception):
     ...
 
 
+class NoSuchSessionException(Exception):
+    ...
+
+
 @dataclass
 class GameInterface():
     game: Game
@@ -29,13 +33,25 @@ class GameInterface():
         session_id: str,
         parameters: models.PlayerParameters
     ) -> models.PlayerInfo:
-        if session_id not in self.game.players:
-            player = models.PlayerInfo(name=parameters.name)
-            self.game.players[session_id] = player
-        return self.game.players[session_id]
+        return self.game.new_player(session_id, parameters)
 
     def get_players(self) -> list[models.PlayerInfo]:
-        return list(self.game.players.values())
+        return self.game.players
+
+    def get_player_from_session(self, session_id: str) -> models.PlayerInfo:
+        try:
+            return self.game.player_sessions[session_id]
+        except KeyError:
+            raise NoSuchSessionException()
+
+    def set_answer(
+        self,
+        player_id: int,
+        answer: models.PlayerAnswer
+    ) -> models.PlayerInfo:
+        player = self.game.players[player_id]
+        player.current_answer = answer.answer_id
+        return player
 
 
 @dataclass
@@ -46,7 +62,8 @@ class Game():
         str,
         asyncio.Queue[models.Event]
     ] = field(default_factory=dict)
-    players: dict[str, models.PlayerInfo] = field(default_factory=dict)
+    player_sessions: dict[str, models.PlayerInfo] = field(default_factory=dict)
+    players: list[models.PlayerInfo] = field(default_factory=list)
     running: bool = False
 
     @property
@@ -62,49 +79,82 @@ class Game():
         self.running = True
 
     def stop(self) -> None:
-        print("Stopping...")
         self.running = False
         for queue in self.queues.values():
             queue.shutdown(immediate=True)
-        print("Stopped")
+
+    async def ready(self) -> None:
+        while self.game_info.current_question is None:
+            await asyncio.sleep(0.01)
 
     def get_interface(self) -> GameInterface:
         return GameInterface(game=self)
 
+    async def _broadcast(self, event: models.Event):
+        for queue in self.queues.values():
+            await queue.put(event)
+
     async def _countdown(self, max):
         self.game_info.counter = max
         self.game_info.max_counter = max
-        while self.running:
-            await asyncio.sleep(1)
-            self.game_info.counter -= 1
+        while self.game_info.counter >= 0:
             counter = models.Counter(
                 counter=self.game_info.counter,
                 max_counter=self.game_info.max_counter,
             )
-            for queue in self.queues.values():
-                await queue.put(counter)
-            if self.game_info.counter == 0:
-                self.game_info.counter = self.game_info.max_counter + 1
+            await self._broadcast(counter)
+            await asyncio.sleep(1)
+            self.game_info.counter -= 1
 
-    async def run(self) -> None:
+    async def _fetch_question(self) -> tuple[models.Question, str]:
         answers = [
             models.Answer(text="One"),
             models.Answer(text="One hundred"),
             models.Answer(text="Sixty Nine"),
             models.Answer(text="Forty Two"),
         ]
+        correct_id = answers[2].id
         question = models.Question(text="How many?", answers=answers)
         question.shuffle()
-        self.game_info.current_question = question
+        return (question, correct_id)
 
-        self.game_info.counter = self.game_info.max_counter
+    def _reset_answers(self):
+        for player in self.players:
+            player.current_answer = None
+
+    async def run(self) -> None:
         while self.running:
+            self._reset_answers()
+            (question, correct_id) = await self._fetch_question()
+            self.game_info.current_question = question
+            question_update = models.QuestionUpdate(
+                question=self.game_info.current_question
+            )
+            await self._broadcast(question_update)
             await self._countdown(20)
+            question.correct_id = correct_id
+            answer_info = models.AnswerInfo(correct_id=correct_id)
+            await self._broadcast(answer_info)
+            await self._countdown(10)
 
     def get_queue(self, session_id) -> asyncio.Queue:
         if session_id not in self.queues:
             self.queues[session_id] = asyncio.Queue()
         return self.queues[session_id]
+
+    def new_player(
+        self,
+        session_id: str,
+        parameters: models.PlayerParameters
+    ) -> models.PlayerInfo:
+        if session_id in self.player_sessions:
+            return self.player_sessions[session_id]
+
+        player_id = len(self.players)
+        player = models.PlayerInfo(id=player_id, name=parameters.name)
+        self.players.append(player)
+        self.player_sessions[session_id] = player
+        return player
 
 
 class GameHall():
@@ -114,10 +164,14 @@ class GameHall():
     def __call__(self):
         return self
 
-    def new_game(self, parameters: models.GameParameters) -> models.GameInfo:
+    async def new_game(
+        self,
+        parameters: models.GameParameters
+    ) -> models.GameInfo:
         game = Game()
         self.games[game.code] = game
         game.start()
+        await game.ready()
         return game.info
 
     async def start(self):

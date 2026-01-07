@@ -36,8 +36,10 @@ export const Sentinal = {
     if (Game.eventSource === null) {
       Game.eventSource = new EventSource("/api/games/" + vnode.attrs.code + "/events");
       Game.eventSource.addEventListener("counter", Sentinal.updateCounter);
+      Game.eventSource.addEventListener("questionUpdate", Sentinal.updateQuestion);
+      Game.eventSource.addEventListener("answerInfo", Sentinal.showAnswer);
     }
-    return m.request(
+    let gameRequest = m.request(
       {
         method: "GET",
         url: "/api/games/" + vnode.attrs.code
@@ -45,6 +47,19 @@ export const Sentinal = {
     ).then((result) => {
       Game.gameInfo = result;
     });
+
+    let playerRequest = m.request(
+      {
+        method: "GET",
+        url: "/api/games/" + vnode.attrs.code + "/players/self"
+      }
+    ).then((result) => {
+      Game.playerInfo = result;
+    }).catch(() => {
+      Game.playerInfo = null;
+    });
+
+    return Promise.all([gameRequest, playerRequest]).then(() => {});
   },
   updateCounter: (ev) => {
     let data = JSON.parse(ev.data);
@@ -52,13 +67,52 @@ export const Sentinal = {
     Game.gameInfo.max_counter = data.max_counter;
     m.redraw();
   },
+  updateQuestion: (ev) => {
+    let data = JSON.parse(ev.data);
+    Game.gameInfo.current_question = data.question;
+    m.redraw();
+  },
+  showAnswer: (ev) => {
+    let data = JSON.parse(ev.data);
+    Game.gameInfo.current_question.correct_id = data.correct_id;
+    m.redraw();
+  },
+  postAnswer: (ev) => {
+    let body = { "answer_id": ev.target.dataset.answerid };
+    return m.request(
+      {
+        method: "POST",
+        url: "/api/games/" + Game.gameInfo.code + "/players/" + Game.playerInfo.id + "/answer",
+        body: body
+      }
+    ).then((result) => {
+      Game.playerInfo = result;
+    });
+  },
   view: (vnode) => {
     if (Game.gameInfo === null) {
       return [];
     }
 
     let answers = Game.gameInfo.current_question.answers.map((answer) => {
-      return m("div.answer_text", answer.text);
+      let tag = "div.answer_text";
+      let attrs = {"data-answerid": answer.id};
+
+      if (Game.gameInfo.current_question.correct_id !== null) {
+        if (answer.id == Game.gameInfo.current_question.correct_id) {
+          tag = tag + ".correct";
+        } else {
+          tag = tag + ".incorrect";
+        }
+      } else {
+        attrs.onclick = Sentinal.postAnswer;
+      }
+      
+      if (Game.playerInfo && Game.playerInfo.current_answer === answer.id) {
+        tag = tag + ".selected";
+      }
+
+      return m(tag, attrs, answer.text);
     });
 
     return [
@@ -133,6 +187,7 @@ export const JoinGame = {
         url: "/api/games/" + JoinInfo.code,
         body: body
       }).then((result) => {
+        Game.playerInfo = result;
         m.route.set("/games/:code", {code: JoinInfo.code});
       });
     }

@@ -34,7 +34,7 @@ body::backdrop {
     transition-duration: 2s;
 }
 
-.incorrect {
+.answer_text.incorrect {
     opacity: 5%;
 }
 

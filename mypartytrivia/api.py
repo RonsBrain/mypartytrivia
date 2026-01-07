@@ -10,6 +10,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from mypartytrivia.controllers import (
     GameHall,
     NoSuchGameException,
+    NoSuchSessionException,
     default_game_hall,
 )
 from mypartytrivia import models
@@ -55,7 +56,8 @@ async def new_game(
     parameters: models.GameParameters,
     game_hall: GameHallDependency,
 ):
-    return game_hall.new_game(parameters)
+    game_info = await game_hall.new_game(parameters)
+    return game_info
 
 
 @api.head("/games/{game_code}", status_code=204)
@@ -101,8 +103,10 @@ async def events(
 
     async def stream_events():
         async for event in client.subscribe(request.session["id"]):
+            class_name = event.__class__.__name__
+            event_name = class_name[0].lower() + class_name[1:]
             yield JSONServerSentEvent(
-                event=event.__class__.__name__.lower(),
+                event=event_name,
                 data=asdict(event),
             )
 
@@ -113,3 +117,29 @@ async def events(
 async def players(game_code: str, game_hall: GameHallDependency):
     client = game_hall.get_game(game_code)
     return client.get_players()
+
+
+@api.get("/games/{game_code}/players/self")
+async def self(
+    request: Request,
+    game_code: str,
+    game_hall: GameHallDependency
+):
+    client = game_hall.get_game(game_code)
+    try:
+        return client.get_player_from_session(request.session["id"])
+    except NoSuchSessionException:
+        return HTTPException(status_code=404, detail="No such session")
+
+
+@api.post("/games/{game_code}/players/{player_id}/answer")
+async def answer(
+    request: Request,
+    game_code: str,
+    player_id: int,
+    answer: models.PlayerAnswer,
+    game_hall: GameHallDependency
+):
+    client = game_hall.get_game(game_code)
+    # We should also verify that the session belongs to the player
+    return client.set_answer(player_id, answer)
