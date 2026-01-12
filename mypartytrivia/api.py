@@ -1,4 +1,3 @@
-from contextlib import asynccontextmanager
 from dataclasses import asdict
 from typing import Annotated
 from uuid import uuid4
@@ -17,13 +16,6 @@ from mypartytrivia import models
 
 
 api = FastAPI()
-
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    default_game_hall.start()
-    yield
-    default_game_hall.stop()
 
 
 @api.middleware("http")
@@ -69,7 +61,7 @@ async def game(
     try:
         game_hall.get_game(game_code)
     except NoSuchGameException:
-        return HTTPException(status_code=404, detail="No such game")
+        raise HTTPException(status_code=404, detail="No such game")
 
 
 @api.get("/games/{game_code}")

@@ -174,8 +174,12 @@ class GameHall():
         await game.ready()
         return game.info
 
-    async def start(self):
-        ...
+    async def start(self) -> None:
+        game_info = models.GameInfo(code="TEST")
+        game = Game(game_info=game_info)
+        self.games[game.code] = game
+        game.start()
+        await game.ready()
 
     async def stop(self):
         for game in self.games.values():
