@@ -1,11 +1,11 @@
 import m from "mithril";
-import { Game, JoinInfo } from "./models";
+import { GameInfo, JoinInfo } from "./models";
 
 export const Start = {
   oninit: () => {
-    if (Game.eventSource !== null) {
-      Game.eventSource.close();
-      Game.eventSource = null;
+    if (GameInfo.eventSource !== null) {
+      GameInfo.eventSource.close();
+      GameInfo.eventSource = null;
     }
   },
   newGame: () => {
@@ -15,7 +15,7 @@ export const Start = {
       url: "/api/games",
       body: body
     }).then((result) => {
-      Game.gameInfo = result;
+      GameInfo.gameInfo = result;
       m.route.set("/games/:code", {code: result.code});
     });
   },
@@ -31,14 +31,14 @@ export const Start = {
   }
 }
 
-export const Sentinal = {
+export const Game = {
   oninit: (vnode) => {
-    if (Game.eventSource === null) {
-      Game.eventSource = new EventSource("/api/games/" + vnode.attrs.code + "/events");
-      Game.eventSource.addEventListener("counter", Sentinal.updateCounter);
-      Game.eventSource.addEventListener("questionUpdate", Sentinal.updateQuestion);
-      Game.eventSource.addEventListener("answerInfo", Sentinal.showAnswer);
-      Game.eventSource.addEventListener("playersUpdate", Sentinal.updatePlayers);
+    if (GameInfo.eventSource === null) {
+      GameInfo.eventSource = new EventSource("/api/games/" + vnode.attrs.code + "/events");
+      GameInfo.eventSource.addEventListener("counter", Game.updateCounter);
+      GameInfo.eventSource.addEventListener("questionUpdate", Game.updateQuestion);
+      GameInfo.eventSource.addEventListener("answerInfo", Game.showAnswer);
+      GameInfo.eventSource.addEventListener("playersUpdate", Game.updatePlayers);
     }
     let gameRequest = m.request(
       {
@@ -46,7 +46,7 @@ export const Sentinal = {
         url: "/api/games/" + vnode.attrs.code
       }
     ).then((result) => {
-      Game.gameInfo = result;
+      GameInfo.gameInfo = result;
     });
 
     let playerRequest = m.request(
@@ -55,74 +55,93 @@ export const Sentinal = {
         url: "/api/games/" + vnode.attrs.code + "/players/self"
       }
     ).then((result) => {
-      Game.playerInfo = result;
+      GameInfo.playerInfo = result;
     }).catch(() => {
-      Game.playerInfo = null;
+      GameInfo.playerInfo = null;
     });
 
     return Promise.all([gameRequest, playerRequest]).then(() => {});
   },
   updateCounter: (ev) => {
     let data = JSON.parse(ev.data);
-    Game.gameInfo.counter = data.counter;
-    Game.gameInfo.max_counter = data.max_counter;
+    GameInfo.gameInfo.counter = data.counter;
+    GameInfo.gameInfo.max_counter = data.max_counter;
     m.redraw();
   },
   updateQuestion: (ev) => {
     let data = JSON.parse(ev.data);
-    Game.gameInfo.current_question = data.question;
+    GameInfo.gameInfo.current_question = data.question;
     m.redraw();
   },
   showAnswer: (ev) => {
     let data = JSON.parse(ev.data);
-    Game.gameInfo.current_question.correct_id = data.correct_id;
+    GameInfo.gameInfo.current_question.correct_id = data.correct_id;
     m.redraw();
   },
   updatePlayers: (ev) => {
-    let data = JSON.parse(ev.data);
-    console.log(data);
+    GameInfo.allPlayers = JSON.parse(ev.data)["players"];
+    if (GameInfo.playerInfo !== null) {
+      GameInfo.allPlayers.forEach((player) => {
+        if (player.id === GameInfo.playerInfo.id) {
+          GameInfo.playerInfo.score = player.score;
+        }
+      });
+    }
+    m.redraw();
   },
   postAnswer: (ev) => {
     let body = { "answer_id": ev.target.dataset.answerid };
     return m.request(
       {
         method: "POST",
-        url: "/api/games/" + Game.gameInfo.code + "/players/" + Game.playerInfo.id + "/answer",
+        url: "/api/games/" + GameInfo.gameInfo.code + "/players/" + GameInfo.playerInfo.id + "/answer",
         body: body
       }
     ).then((result) => {
-      Game.playerInfo = result;
+      GameInfo.playerInfo = result;
     });
   },
   view: (vnode) => {
-    if (Game.gameInfo === null) {
+    if (GameInfo.gameInfo === null) {
       return [];
     }
 
-    let answers = Game.gameInfo.current_question.answers.map((answer) => {
+    let answers = GameInfo.gameInfo.current_question.answers.map((answer) => {
       let tag = "div.answer_text";
       let attrs = {"data-answerid": answer.id};
 
-      if (Game.gameInfo.current_question.correct_id !== null) {
-        if (answer.id == Game.gameInfo.current_question.correct_id) {
+      if (GameInfo.gameInfo.current_question.correct_id !== null) {
+        if (answer.id == GameInfo.gameInfo.current_question.correct_id) {
           tag = tag + ".correct";
         } else {
           tag = tag + ".incorrect";
         }
       } else {
-        attrs.onclick = Sentinal.postAnswer;
+        attrs.onclick = Game.postAnswer;
       }
       
-      if (Game.playerInfo && Game.playerInfo.current_answer === answer.id) {
+      if (GameInfo.playerInfo && GameInfo.playerInfo.current_answer === answer.id) {
         tag = tag + ".selected";
       }
 
       return m(tag, attrs, answer.text);
     });
 
+    let playerInfo = [];
+
+    if (GameInfo.playerInfo !== null) {
+
+      playerInfo = m("div.player", [
+        m("span", GameInfo.playerInfo.name),
+        m("span", " - " + GameInfo.playerInfo.score)
+      ]);
+    }
+
     return [
+      nav(vnode),
+      playerInfo,
       m("div.question", [
-        m("div", Game.gameInfo.current_question.text),
+        m("div", GameInfo.gameInfo.current_question.text),
         ...answers
       ]),
       m(
@@ -131,7 +150,7 @@ export const Sentinal = {
           "div.counter",
           {
             style: {
-              width: (Game.gameInfo.counter / Game.gameInfo.max_counter) * 100 + "%"
+              width: (GameInfo.gameInfo.counter / GameInfo.gameInfo.max_counter) * 100 + "%"
             }
           }
         )
@@ -148,16 +167,16 @@ export const Join = {
       method: "HEAD",
       url: "/api/games/" + code
     }).then((result) => {
-      Game.errorMessage = null;
+      GameInfo.errorMessage = null;
       m.route.set("/join/" + code);
-    }).catch((err) => {
-      Game.errorMessage = "Could not find game " + code;
+    }).catch(() => {
+      GameInfo.errorMessage = "Could not find game " + code;
     });
   },
   view: () => {
     let errorMessage = null;
-    if (Game.errorMessage !== null) {
-      errorMessage = m("div", Game.errorMessage);
+    if (GameInfo.errorMessage !== null) {
+      errorMessage = m("div", GameInfo.errorMessage);
     }
     return [
       m("h3", "Join a game"),
@@ -192,8 +211,10 @@ export const JoinGame = {
         url: "/api/games/" + JoinInfo.code,
         body: body
       }).then((result) => {
-        Game.playerInfo = result;
+        GameInfo.playerInfo = result;
         m.route.set("/games/:code", {code: JoinInfo.code});
+      }).catch(() => {
+        GameInfo.playerInfo = null;
       });
     }
   },
@@ -243,5 +264,65 @@ export const JoinGame = {
         ]
       )
     ];
+  }
+}
+
+const nav = (vnode) => {
+  if (GameInfo.playerInfo !== null) {
+    return m("div.nav", [
+      m(
+        "button",
+        {
+          "onclick": () => {
+            m.route.set("/games/:code", {"code": vnode.attrs.code});
+          }
+        },
+        "Question"
+      ),
+      m(
+        "button", {
+          "onclick": () => {
+            m.route.set("/games/:code/scores", {"code": vnode.attrs.code});
+          },
+        },
+        "Scores"
+      )
+    ]);
+  } else {
+    return [];
+  }
+}
+
+export const Scores = {
+  oninit:(vnode) => {
+    let allPlayers = m.request({
+      method: "GET",
+      url: "/api/games/" + vnode.attrs.code + "/players"
+    }).then((result) => {
+      GameInfo.allPlayers = result;
+    });
+
+    return Promise.all([Game.oninit(vnode), allPlayers]);
+  },
+  view: (vnode) => {
+    return m("div", [
+      nav(vnode),
+      m("table", [
+        m("thead", [
+          m("tr", [
+            m("th", "Name"),
+            m("th", "Score"),
+          ]),
+        ]),
+        m("tbody",
+          GameInfo.allPlayers.map((player) => {
+            return m("tr", [
+              m("td", player.name),
+              m("td", player.score),
+            ])
+          })
+        )
+      ])
+    ]);
   }
 }

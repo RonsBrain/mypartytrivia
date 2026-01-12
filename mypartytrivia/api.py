@@ -121,7 +121,7 @@ async def self(
     try:
         return client.get_player_from_session(request.session["id"])
     except NoSuchSessionException:
-        return HTTPException(status_code=404, detail="No such session")
+        raise HTTPException(status_code=404, detail="No such session")
 
 
 @api.post("/games/{game_code}/players/{player_id}/answer")

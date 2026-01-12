@@ -1,10 +1,11 @@
-export const Game = {
+export const GameInfo = {
   gameInfo: null,
   code: null,
   eventSource: null,
   errorMessage: null,
   answerId: null,
-  playerInfo: null
+  playerInfo: null,
+  allPlayers: [],
 }
 
 export const JoinInfo = {

@@ -35,8 +35,8 @@ class GameInterface():
     ) -> models.PlayerInfo:
         return self.game.new_player(session_id, parameters)
 
-    def get_players(self) -> list[models.PlayerInfo]:
-        return self.game.players
+    def get_players(self) -> list[models.PlayerScore]:
+        return [player.get_score() for player in self.game.players]
 
     def get_player_from_session(self, session_id: str) -> models.PlayerInfo:
         try:

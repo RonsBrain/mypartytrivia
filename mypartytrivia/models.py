@@ -10,6 +10,7 @@ def generate_game_code() -> str:
 
 @dataclass
 class PlayerScore:
+    id: int
     name: str
     score: int = 0
 
@@ -22,7 +23,7 @@ class PlayerInfo():
     score: int = 0
 
     def get_score(self) -> PlayerScore:
-        return PlayerScore(name=self.name, score=self.score)
+        return PlayerScore(id=self.id, name=self.name, score=self.score)
 
 
 @dataclass
