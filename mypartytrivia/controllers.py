@@ -122,6 +122,11 @@ class Game():
         for player in self.players:
             player.current_answer = None
 
+    def _update_scores(self, correct_id):
+        for player in self.players:
+            if player.current_answer == correct_id:
+                player.score += 1
+
     async def run(self) -> None:
         while self.running:
             self._reset_answers()
@@ -135,6 +140,11 @@ class Game():
             question.correct_id = correct_id
             answer_info = models.AnswerInfo(correct_id=correct_id)
             await self._broadcast(answer_info)
+            self._update_scores(correct_id)
+            score_info = models.PlayersUpdate(players=[
+                player.get_score() for player in self.players
+            ])
+            await self._broadcast(score_info)
             await self._countdown(10)
 
     def get_queue(self, session_id) -> asyncio.Queue:

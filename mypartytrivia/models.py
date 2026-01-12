@@ -9,11 +9,20 @@ def generate_game_code() -> str:
 
 
 @dataclass
+class PlayerScore:
+    name: str
+    score: int = 0
+
+
+@dataclass
 class PlayerInfo():
     id: int
     name: str
     current_answer: str | None = None
     score: int = 0
+
+    def get_score(self) -> PlayerScore:
+        return PlayerScore(name=self.name, score=self.score)
 
 
 @dataclass
@@ -74,3 +83,8 @@ class AnswerInfo(Event):
 @dataclass
 class PlayerAnswer():
     answer_id: str
+
+
+@dataclass
+class PlayersUpdate(Event):
+    players: list[PlayerScore]

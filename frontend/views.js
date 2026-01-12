@@ -38,6 +38,7 @@ export const Sentinal = {
       Game.eventSource.addEventListener("counter", Sentinal.updateCounter);
       Game.eventSource.addEventListener("questionUpdate", Sentinal.updateQuestion);
       Game.eventSource.addEventListener("answerInfo", Sentinal.showAnswer);
+      Game.eventSource.addEventListener("playersUpdate", Sentinal.updatePlayers);
     }
     let gameRequest = m.request(
       {
@@ -76,6 +77,10 @@ export const Sentinal = {
     let data = JSON.parse(ev.data);
     Game.gameInfo.current_question.correct_id = data.correct_id;
     m.redraw();
+  },
+  updatePlayers: (ev) => {
+    let data = JSON.parse(ev.data);
+    console.log(data);
   },
   postAnswer: (ev) => {
     let body = { "answer_id": ev.target.dataset.answerid };
