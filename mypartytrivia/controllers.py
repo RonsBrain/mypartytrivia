@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from typing import AsyncGenerator
 
 from mypartytrivia import models
+from mypartytrivia.questions import Provider, TheTriviaAPI
 
 
 class NoSuchGameException(Exception):
@@ -65,6 +66,7 @@ class Game():
     player_sessions: dict[str, models.PlayerInfo] = field(default_factory=dict)
     players: list[models.PlayerInfo] = field(default_factory=list)
     running: bool = False
+    question_provider: Provider = field(default_factory=TheTriviaAPI)
 
     @property
     def code(self) -> str:
@@ -107,14 +109,7 @@ class Game():
             self.game_info.counter -= 1
 
     async def _fetch_question(self) -> tuple[models.Question, str]:
-        answers = [
-            models.Answer(text="One"),
-            models.Answer(text="One hundred"),
-            models.Answer(text="Sixty Nine"),
-            models.Answer(text="Forty Two"),
-        ]
-        correct_id = answers[2].id
-        question = models.Question(text="How many?", answers=answers)
+        (question, correct_id) = await self.question_provider.fetch_question()
         question.shuffle()
         return (question, correct_id)
 
