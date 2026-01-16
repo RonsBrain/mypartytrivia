@@ -6,9 +6,9 @@ export const GameInfo = {
   answerId: null,
   playerInfo: null,
   allPlayers: [],
-}
+};
 
 export const JoinInfo = {
   observer: true,
   code: null,
-}
+};
