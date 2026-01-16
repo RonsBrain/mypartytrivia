@@ -156,7 +156,6 @@ export const Game = {
     }
 
     return [
-      nav(vnode),
       playerInfo,
       m("div.question", [
         m("div", GameInfo.gameInfo.current_question.text),
@@ -172,6 +171,14 @@ export const Game = {
               "%",
           },
         }),
+      ),
+      m(
+        "button.nav",
+        {
+          onclick: () =>
+            m.route.set("/games/:code/scores", { code: vnode.attrs.code }),
+        },
+        "🔍 Scores",
       ),
     ];
   },
@@ -275,33 +282,6 @@ export const JoinGame = {
   },
 };
 
-const nav = (vnode) => {
-  if (GameInfo.playerInfo !== null) {
-    return m("div.nav", [
-      m(
-        "button",
-        {
-          onclick: () => {
-            m.route.set("/games/:code", { code: vnode.attrs.code });
-          },
-        },
-        "Question",
-      ),
-      m(
-        "button",
-        {
-          onclick: () => {
-            m.route.set("/games/:code/scores", { code: vnode.attrs.code });
-          },
-        },
-        "Scores",
-      ),
-    ]);
-  } else {
-    return [];
-  }
-};
-
 export const Scores = {
   oninit: (vnode) => {
     let allPlayers = m
@@ -317,8 +297,7 @@ export const Scores = {
   },
   view: (vnode) => {
     return m("div", [
-      nav(vnode),
-      m("table", [
+      m("table.scores", [
         m("thead", [m("tr", [m("th", "Name"), m("th", "Score")])]),
         m(
           "tbody",
@@ -327,6 +306,14 @@ export const Scores = {
           }),
         ),
       ]),
+      m(
+        "button.nav",
+        {
+          onclick: () =>
+            m.route.set("/games/:code", { code: vnode.attrs.code }),
+        },
+        "🔍 Question",
+      ),
     ]);
   },
 };
